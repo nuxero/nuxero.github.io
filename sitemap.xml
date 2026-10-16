@@ -3,33 +3,36 @@
   xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://www.hectorzelaya.dev/authors/</loc>
-    <lastmod>2026-08-01T00:00:00+00:00</lastmod>
+    <lastmod>2026-10-16T00:00:00+00:00</lastmod>
   </url><url>
     <loc>https://www.hectorzelaya.dev/tags/aws/</loc>
-    <lastmod>2026-08-01T00:00:00+00:00</lastmod>
+    <lastmod>2026-10-16T00:00:00+00:00</lastmod>
   </url><url>
     <loc>https://www.hectorzelaya.dev/tags/devops/</loc>
-    <lastmod>2026-08-01T00:00:00+00:00</lastmod>
+    <lastmod>2026-10-16T00:00:00+00:00</lastmod>
   </url><url>
     <loc>https://www.hectorzelaya.dev/authors/hector-zelaya/</loc>
-    <lastmod>2026-08-01T00:00:00+00:00</lastmod>
+    <lastmod>2026-10-16T00:00:00+00:00</lastmod>
   </url><url>
     <loc>https://www.hectorzelaya.dev/</loc>
-    <lastmod>2026-08-01T00:00:00+00:00</lastmod>
+    <lastmod>2026-10-16T00:00:00+00:00</lastmod>
   </url><url>
     <loc>https://www.hectorzelaya.dev/tags/nixos/</loc>
-    <lastmod>2026-08-01T00:00:00+00:00</lastmod>
-  </url><url>
-    <loc>https://www.hectorzelaya.dev/posts/personal-cloud-storage-webdav-s3-nixos/</loc>
-    <lastmod>2026-08-01T00:00:00+00:00</lastmod>
+    <lastmod>2026-10-16T00:00:00+00:00</lastmod>
   </url><url>
     <loc>https://www.hectorzelaya.dev/posts/</loc>
-    <lastmod>2026-08-01T00:00:00+00:00</lastmod>
+    <lastmod>2026-10-16T00:00:00+00:00</lastmod>
+  </url><url>
+    <loc>https://www.hectorzelaya.dev/posts/rebuilding-webdav-server-bigger-boot-nixos/</loc>
+    <lastmod>2026-10-16T00:00:00+00:00</lastmod>
   </url><url>
     <loc>https://www.hectorzelaya.dev/tags/self-hosted/</loc>
-    <lastmod>2026-08-01T00:00:00+00:00</lastmod>
+    <lastmod>2026-10-16T00:00:00+00:00</lastmod>
   </url><url>
     <loc>https://www.hectorzelaya.dev/tags/</loc>
+    <lastmod>2026-10-16T00:00:00+00:00</lastmod>
+  </url><url>
+    <loc>https://www.hectorzelaya.dev/posts/personal-cloud-storage-webdav-s3-nixos/</loc>
     <lastmod>2026-08-01T00:00:00+00:00</lastmod>
   </url><url>
     <loc>https://www.hectorzelaya.dev/tags/linux/</loc>

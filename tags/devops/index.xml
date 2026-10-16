@@ -6,8 +6,15 @@
     <description>Recent content in Devops on HectorZelaya.dev</description>
     <generator>Hugo</generator>
     <language>en</language>
-    <lastBuildDate>Sat, 01 Aug 2026 00:00:00 +0000</lastBuildDate>
+    <lastBuildDate>Fri, 16 Oct 2026 00:00:00 +0000</lastBuildDate>
     <atom:link href="https://www.hectorzelaya.dev/tags/devops/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Rebuilding My WebDAV Server: A Bigger /boot and NixOS&#39;s Declarative Payoff</title>
+      <link>https://www.hectorzelaya.dev/posts/rebuilding-webdav-server-bigger-boot-nixos/</link>
+      <pubDate>Fri, 16 Oct 2026 00:00:00 +0000</pubDate>
+      <guid>https://www.hectorzelaya.dev/posts/rebuilding-webdav-server-bigger-boot-nixos/</guid>
+      <description>&lt;p&gt;A while back I wrote about &lt;a href=&#34;https://www.hectorzelaya.dev/posts/personal-cloud-storage-webdav-s3-nixos/&#34; &gt;building a personal cloud storage server with WebDAV, S3, and NixOS on EC2&lt;/a&gt;. It ran quietly for months — game saves syncing, music streaming, backups landing in S3. Then one morning it stopped upgrading itself, and I didn&amp;rsquo;t notice until I tried to deploy a config change and the rebuild failed outright.&lt;/p&gt;&#xA;&lt;p&gt;The culprit was a full &lt;code&gt;/boot&lt;/code&gt; partition. The fix turned into a small lesson about how NixOS&amp;rsquo;s design makes boot partition sizing a first-class concern, and a reminder of why the declarative approach is worth the trouble: getting the whole thing rebuilt and back online took minutes, not an afternoon.&lt;/p&gt;</description>
+    </item>
     <item>
       <title>Personal Cloud Storage with WebDAV, S3, and NixOS on EC2</title>
       <link>https://www.hectorzelaya.dev/posts/personal-cloud-storage-webdav-s3-nixos/</link>

@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <title>
+  Rebuilding My WebDAV Server: A Bigger /boot and NixOS&#39;s Declarative Payoff · HectorZelaya.dev
+</title>
+  <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+
+
+
+
+<meta name="author" content="Hector Zelaya">
+<meta name="description" content="A while back I wrote about building a personal cloud storage server with WebDAV, S3, and NixOS on EC2. It ran quietly for months — game saves syncing, music streaming, backups landing in S3. Then one morning it stopped upgrading itself, and I didn&rsquo;t notice until I tried to deploy a config change and the rebuild failed outright.
+The culprit was a full /boot partition. The fix turned into a small lesson about how NixOS&rsquo;s design makes boot partition sizing a first-class concern, and a reminder of why the declarative approach is worth the trouble: getting the whole thing rebuilt and back online took minutes, not an afternoon.">
+<meta name="keywords" content="blog,webrtc,developer advocate,aws,nixos,linux,real-time communications">
+
+
+
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Rebuilding My WebDAV Server: A Bigger /boot and NixOS&#39;s Declarative Payoff">
+  <meta name="twitter:description" content="A while back I wrote about building a personal cloud storage server with WebDAV, S3, and NixOS on EC2. It ran quietly for months — game saves syncing, music streaming, backups landing in S3. Then one morning it stopped upgrading itself, and I didn’t notice until I tried to deploy a config change and the rebuild failed outright.
+The culprit was a full /boot partition. The fix turned into a small lesson about how NixOS’s design makes boot partition sizing a first-class concern, and a reminder of why the declarative approach is worth the trouble: getting the whole thing rebuilt and back online took minutes, not an afternoon.">
+
+<meta property="og:url" content="https://www.hectorzelaya.dev/posts/rebuilding-webdav-server-bigger-boot-nixos/">
+  <meta property="og:site_name" content="HectorZelaya.dev">
+  <meta property="og:title" content="Rebuilding My WebDAV Server: A Bigger /boot and NixOS&#39;s Declarative Payoff">
+  <meta property="og:description" content="A while back I wrote about building a personal cloud storage server with WebDAV, S3, and NixOS on EC2. It ran quietly for months — game saves syncing, music streaming, backups landing in S3. Then one morning it stopped upgrading itself, and I didn’t notice until I tried to deploy a config change and the rebuild failed outright.
+The culprit was a full /boot partition. The fix turned into a small lesson about how NixOS’s design makes boot partition sizing a first-class concern, and a reminder of why the declarative approach is worth the trouble: getting the whole thing rebuilt and back online took minutes, not an afternoon.">
+  <meta property="og:locale" content="en">
+  <meta property="og:type" content="article">
+    <meta property="article:section" content="posts">
+    <meta property="article:published_time" content="2026-10-16T00:00:00+00:00">
+    <meta property="article:modified_time" content="2026-10-16T00:00:00+00:00">
+    <meta property="article:tag" content="Aws">
+    <meta property="article:tag" content="Nixos">
+    <meta property="article:tag" content="Devops">
+    <meta property="article:tag" content="Self-Hosted">
+
+
+
+
+<link rel="canonical" href="https://www.hectorzelaya.dev/posts/rebuilding-webdav-server-bigger-boot-nixos/">
+
+
+<link rel="preload" href="/fonts/fa-brands-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/fa-regular-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin>
+
+
+  
+  
+  <link rel="stylesheet" href="/css/coder.min.f8ac2fdd0cb7e56145845d949b5c036d40cd5061c013fd446f2f54a63ade62e8.css" integrity="sha256-&#43;Kwv3Qy35WFFhF2Um1wDbUDNUGHAE/1Eby9UpjreYug=" crossorigin="anonymous" media="screen" />
+
+
+
+
+
+
+  
+    
+    
+    <link rel="stylesheet" href="/css/coder-dark.min.ad48f476275974885bdc03d5251e3cdbe1678c54a63ff772376b0ed2adc468dd.css" integrity="sha256-rUj0didZdIhb3APVJR482&#43;FnjFSmP/dyN2sO0q3EaN0=" crossorigin="anonymous" media="screen" />
+  
+
+
+
+ 
+
+
+
+
+<link rel="icon" type="image/svg+xml" href="/images/favicon.svg" sizes="any">
+<link rel="icon" type="image/png" href="/images/favicon-32x32.png" sizes="32x32">
+<link rel="icon" type="image/png" href="/images/favicon-16x16.png" sizes="16x16">
+
+<link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+
+<link rel="manifest" href="/site.webmanifest">
+<link rel="mask-icon" href="/images/safari-pinned-tab.svg" color="#5bbad5">
+
+
+
+
+
+
+
+
+
+</head>
+
+
+
+
+
+
+<body class="preload-transitions colorscheme-auto">
+  
+<div class="float-container">
+    <a id="dark-mode-toggle" class="colorscheme-toggle">
+        <i class="fa-solid fa-adjust fa-fw" aria-hidden="true"></i>
+    </a>
+</div>
+
+
+  <main class="wrapper">
+    <nav class="navigation">
+  <section class="container">
+    
+    <a class="navigation-title" href="https://www.hectorzelaya.dev/">
+      HectorZelaya.dev
+    </a>
+    
+    
+      <input type="checkbox" id="menu-toggle" />
+      <label class="menu-button float-right" for="menu-toggle">
+        <i class="fa-solid fa-bars fa-fw" aria-hidden="true"></i>
+      </label>
+      <ul class="navigation-list">
+        
+          
+            <li class="navigation-item">
+              <a class="navigation-link " href="/about/">About</a>
+            </li>
+          
+            <li class="navigation-item">
+              <a class="navigation-link " href="/posts/">Blog</a>
+            </li>
+          
+            <li class="navigation-item">
+              <a class="navigation-link " href="/music/">Music</a>
+            </li>
+          
+        
+        
+      </ul>
+    
+  </section>
+</nav>
+
+
+    <div class="content">
+      
+  <section class="container post">
+    <article>
+      <header>
+        <div class="post-title">
+          <h1 class="title">
+            <a class="title-link" href="https://www.hectorzelaya.dev/posts/rebuilding-webdav-server-bigger-boot-nixos/">
+              Rebuilding My WebDAV Server: A Bigger /boot and NixOS&#39;s Declarative Payoff
+            </a>
+          </h1>
+        </div>
+        <div class="post-meta">
+          <div class="date">
+            <span class="posted-on">
+              <i class="fa-solid fa-calendar" aria-hidden="true"></i>
+              <time datetime="2026-10-16T00:00:00Z">
+                October 16, 2026
+              </time>
+            </span>
+            <span class="reading-time">
+              <i class="fa-solid fa-clock" aria-hidden="true"></i>
+              8-minute read
+            </span>
+          </div>
+          <div class="authors">
+  <i class="fa-solid fa-user" aria-hidden="true"></i>
+    <a href="/authors/hector-zelaya/">Hector Zelaya</a></div>
+
+          
+          <div class="tags">
+  <i class="fa-solid fa-tag" aria-hidden="true"></i>
+    <span class="tag">
+      <a href="/tags/aws/">Aws</a>
+    </span>
+      <span class="separator">•</span>
+    <span class="tag">
+      <a href="/tags/nixos/">Nixos</a>
+    </span>
+      <span class="separator">•</span>
+    <span class="tag">
+      <a href="/tags/devops/">Devops</a>
+    </span>
+      <span class="separator">•</span>
+    <span class="tag">
+      <a href="/tags/self-hosted/">Self-Hosted</a>
+    </span></div>
+
+        </div>
+      </header>
+
+      <div class="post-content">
+        
+        <p>A while back I wrote about <a href="/posts/personal-cloud-storage-webdav-s3-nixos/" >building a personal cloud storage server with WebDAV, S3, and NixOS on EC2</a>. It ran quietly for months — game saves syncing, music streaming, backups landing in S3. Then one morning it stopped upgrading itself, and I didn&rsquo;t notice until I tried to deploy a config change and the rebuild failed outright.</p>
+<p>The culprit was a full <code>/boot</code> partition. The fix turned into a small lesson about how NixOS&rsquo;s design makes boot partition sizing a first-class concern, and a reminder of why the declarative approach is worth the trouble: getting the whole thing rebuilt and back online took minutes, not an afternoon.</p>
+<h2 id="the-server-that-stopped-upgrading">
+  The Server That Stopped Upgrading
+  <a class="heading-link" href="#the-server-that-stopped-upgrading">
+    <i class="fa-solid fa-link" aria-hidden="true" title="Link to heading"></i>
+    <span class="sr-only">Link to heading</span>
+  </a>
+</h2>
+<p>The server auto-upgrades on a schedule. One of those upgrades had been failing every single night, silently, for weeks. The error only surfaced when I ran a manual rebuild:</p>
+<pre tabindex="0"><code>cannot copy .../linux-6.18.49/Image to /boot/kernels/...-Image.tmp: No space left on device
+Failed to install bootloader
+</code></pre><p>A quick look confirmed it:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-bash" data-lang="bash"><span class="line"><span class="cl">$ df -h /boot
+</span></span><span class="line"><span class="cl">Filesystem      Size  Used Avail Use% Mounted on
+</span></span><span class="line"><span class="cl">/dev/nvme0n1p1  249M  249M     <span class="m">0</span> 100% /boot
+</span></span></code></pre></div><p>The <code>/boot</code> partition was completely full. Worse, it had been full long enough that each failed nightly upgrade left behind a zero-byte <code>.tmp</code> file — the stub of a kernel it never had room to write. The server was still serving WebDAV traffic fine, but it had quietly stopped applying any updates, including security patches. On a box exposed to the internet, that&rsquo;s the kind of silent failure you want to understand and prevent, not just clear.</p>
+<p>So why does a NixOS <code>/boot</code> fill up in the first place?</p>
+<h2 id="why-nixos-makes-boot-a-first-class-concern">
+  Why NixOS Makes /boot a First-Class Concern
+  <a class="heading-link" href="#why-nixos-makes-boot-a-first-class-concern">
+    <i class="fa-solid fa-link" aria-hidden="true" title="Link to heading"></i>
+    <span class="sr-only">Link to heading</span>
+  </a>
+</h2>
+<p>NixOS builds every system change as a <strong>generation</strong> — a complete, bootable snapshot of your system. That&rsquo;s the feature that gives you atomic upgrades and instant rollback. But each generation that changes the kernel keeps its own kernel image and initial ramdisk (initrd) in <code>/boot</code>.</p>
+<p>On the arm64 instance this server runs, each generation&rsquo;s kernel + initrd is roughly 90MB. The stock NixOS Amazon Machine Image (AMI) ships a 256MiB EFI System Partition (ESP) — the FAT partition mounted at <code>/boot</code>. Do the math and the partition only ever had room for two or three generations before it was full.</p>
+<p>There&rsquo;s a second, sneakier factor. <code>switch-to-configuration</code> copies the <em>new</em> kernel into <code>/boot</code> <strong>before</strong> it prunes the old ones (<a href="https://github.com/NixOS/nixpkgs/issues/23926"  class="external-link" target="_blank" rel="noopener">nixpkgs#23926</a>). So even if your steady state fits, the brief moment during an upgrade needs room for one extra kernel. On a 256MiB partition, that transient is exactly what tipped it over.</p>
+<p>My original config <em>tried</em> to cap the number of retained generations, but the setting was on the wrong bootloader:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-nix" data-lang="nix"><span class="line"><span class="cl"><span class="c1"># WRONG: the amazon-image profile boots with GRUB, not systemd-boot,</span>
+</span></span><span class="line"><span class="cl"><span class="c1"># so this option was silently ignored and nothing capped /boot.</span>
+</span></span><span class="line"><span class="cl"><span class="n">boot</span><span class="o">.</span><span class="n">loader</span><span class="o">.</span><span class="n">systemd-boot</span><span class="o">.</span><span class="n">configurationLimit</span> <span class="o">=</span> <span class="mi">2</span><span class="p">;</span>
+</span></span></code></pre></div><p>The NixOS Amazon image boots with GRUB. Setting a limit on <code>systemd-boot</code> is a no-op there — the option applies to a bootloader that isn&rsquo;t in use, so no pruning ever happened. The correct option is:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-nix" data-lang="nix"><span class="line"><span class="cl"><span class="c1"># RIGHT: cap retained generations on the bootloader actually in use.</span>
+</span></span><span class="line"><span class="cl"><span class="n">boot</span><span class="o">.</span><span class="n">loader</span><span class="o">.</span><span class="n">grub</span><span class="o">.</span><span class="n">configurationLimit</span> <span class="o">=</span> <span class="mi">3</span><span class="p">;</span>
+</span></span></code></pre></div><p>That stops the unbounded accumulation. But capping generations only helps if the partition is big enough to hold them in the first place — and 256MiB isn&rsquo;t. The real fix had to make <code>/boot</code> bigger.</p>
+<h2 id="why-you-cant-just-resize-boot">
+  Why You Can&rsquo;t Just Resize /boot
+  <a class="heading-link" href="#why-you-cant-just-resize-boot">
+    <i class="fa-solid fa-link" aria-hidden="true" title="Link to heading"></i>
+    <span class="sr-only">Link to heading</span>
+  </a>
+</h2>
+<p>The obvious move is &ldquo;make the partition bigger.&rdquo; On this setup, that&rsquo;s harder than it sounds.</p>
+<ul>
+<li><strong><code>growPartition</code> only grows root.</strong> The NixOS Amazon image expands the root filesystem on boot, but it never touches the ESP. Giving the instance a bigger EBS volume gets you a bigger root partition and the same 256MiB <code>/boot</code>.</li>
+<li><strong>The ESP sits before root on disk.</strong> Growing <code>/boot</code> in place would mean shrinking and moving the root partition that follows it — risky surgery on a live server&rsquo;s root filesystem.</li>
+<li><strong>Relaunching doesn&rsquo;t help.</strong> The 256MiB size is baked into the stock AMI&rsquo;s disk image. A fresh instance from the same AMI has the same small <code>/boot</code>.</li>
+</ul>
+<p>The partition layout is decided when the disk image is built. So the durable fix is to build our own image — one that lays down a bigger ESP from the start.</p>
+<h2 id="baking-a-bigger-boot-partition-into-a-custom-ami">
+  Baking a Bigger Boot Partition into a Custom AMI
+  <a class="heading-link" href="#baking-a-bigger-boot-partition-into-a-custom-ami">
+    <i class="fa-solid fa-link" aria-hidden="true" title="Link to heading"></i>
+    <span class="sr-only">Link to heading</span>
+  </a>
+</h2>
+<p>NixOS builds its Amazon images with a function called <code>make-disk-image.nix</code>, and that function takes a <code>bootSize</code> parameter. The stock amazon image never overrides it, so it falls back to the 256MiB default. By calling the image builder ourselves and passing a larger <code>bootSize</code>, we get an AMI identical to stock except for a roomier <code>/boot</code>.</p>
+<p>The image expression imports the standard amazon-image profile, then overrides the resulting build to request a 1GiB ESP. It also pins nixpkgs to <code>nixos-unstable</code>, which matters later for the upgrade channel.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-nix" data-lang="nix"><span class="line"><span class="cl"><span class="c1"># ami/image.nix — a stock NixOS amazon image, but with a 1GiB /boot</span>
+</span></span><span class="line"><span class="cl"><span class="n">system</span><span class="o">.</span><span class="n">build</span><span class="o">.</span><span class="n">amazonImage</span> <span class="o">=</span> <span class="n">lib</span><span class="o">.</span><span class="n">mkForce</span> <span class="p">(</span>
+</span></span><span class="line"><span class="cl">  <span class="kn">import</span> <span class="s2">&#34;</span><span class="si">${</span><span class="n">pkgsSrc</span><span class="si">}</span><span class="s2">/nixos/lib/make-disk-image.nix&#34;</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="k">inherit</span> <span class="n">lib</span> <span class="n">config</span> <span class="n">pkgs</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">    <span class="k">inherit</span> <span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">virtualisation</span><span class="p">)</span> <span class="n">diskSize</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="n">fsType</span> <span class="o">=</span> <span class="s2">&#34;ext4&#34;</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">    <span class="n">partitionTableType</span> <span class="o">=</span> <span class="s2">&#34;efi&#34;</span><span class="p">;</span>   <span class="c1"># GPT with an EFI System Partition</span>
+</span></span><span class="line"><span class="cl">    <span class="n">bootSize</span> <span class="o">=</span> <span class="s2">&#34;1024M&#34;</span><span class="p">;</span>           <span class="c1"># the whole point: a 1GiB ESP, not 256MiB</span>
+</span></span><span class="line"><span class="cl">    <span class="n">format</span> <span class="o">=</span> <span class="s2">&#34;vpc&#34;</span><span class="p">;</span>               <span class="c1"># VHD, what AWS import-snapshot expects</span>
+</span></span><span class="line"><span class="cl">  <span class="p">}</span>
+</span></span><span class="line"><span class="cl"><span class="p">);</span>
+</span></span></code></pre></div><p>Building an arm64 image is fastest on an arm64 host, so the build runs on a throwaway <a href="https://aws.amazon.com/ec2/graviton/"  class="external-link" target="_blank" rel="noopener">Graviton</a> instance that gets terminated afterward. The resulting disk image becomes an AMI in three AWS steps: upload the VHD to S3, import it as an EBS snapshot, then register that snapshot as an AMI. The commands, in order:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-bash" data-lang="bash"><span class="line"><span class="cl"><span class="c1"># 1. Upload the built VHD to an S3 bucket in the target region</span>
+</span></span><span class="line"><span class="cl">aws s3 cp result/nixos.vhd s3://my-import-bucket/nixos-bigboot.vhd
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="c1"># 2. Import the VHD as an EBS snapshot (requires the &#39;vmimport&#39; IAM role)</span>
+</span></span><span class="line"><span class="cl">aws ec2 import-snapshot <span class="se">\
+</span></span></span><span class="line"><span class="cl">  --disk-container <span class="s2">&#34;Format=VHD,UserBucket={S3Bucket=my-import-bucket,S3Key=nixos-bigboot.vhd}&#34;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="c1"># 3. Register an AMI from the imported snapshot (arm64, UEFI boot)</span>
+</span></span><span class="line"><span class="cl">aws ec2 register-image <span class="se">\
+</span></span></span><span class="line"><span class="cl">  --name nixos-bigboot <span class="se">\
+</span></span></span><span class="line"><span class="cl">  --architecture arm64 --boot-mode uefi <span class="se">\
+</span></span></span><span class="line"><span class="cl">  --root-device-name /dev/xvda <span class="se">\
+</span></span></span><span class="line"><span class="cl">  --block-device-mappings <span class="s2">&#34;DeviceName=/dev/xvda,Ebs={SnapshotId=snap-XXXX,VolumeType=gp3}&#34;</span>
+</span></span></code></pre></div><p>The whole build-and-register flow is scripted in the <a href="https://github.com/nuxero/personal-cloud-storage"  class="external-link" target="_blank" rel="noopener">repository</a> under <code>ami/</code>, including the one-time <code>vmimport</code> role setup that <code>import-snapshot</code> requires. The output is a new AMI ID. Now the interesting part: putting it to use without a painful migration.</p>
+<h2 id="the-declarative-payoff-back-online-in-minutes">
+  The Declarative Payoff: Back Online in Minutes
+  <a class="heading-link" href="#the-declarative-payoff-back-online-in-minutes">
+    <i class="fa-solid fa-link" aria-hidden="true" title="Link to heading"></i>
+    <span class="sr-only">Link to heading</span>
+  </a>
+</h2>
+<p>Here&rsquo;s where the original design earned its keep. The server from the first post is <strong>stateless</strong> — all data lives in S3, and a static Elastic IP points at whatever instance is current. The EC2 box is pure cattle. That means &ldquo;replace the instance&rdquo; is a safe, boring operation instead of a nerve-wracking one.</p>
+<p>The cutover is a single CloudFormation parameter change: point the stack&rsquo;s AMI ID at the new image. CloudFormation launches a fresh instance from the bigger-<code>/boot</code> AMI, terminates the old one, and re-associates the Elastic IP automatically.</p>
+<div class="mermaid">
+flowchart TD
+    A[Update CloudFormation<br/>LatestAmiId to new AMI] --> B[New instance boots<br/>from 1GiB /boot AMI]
+    B --> C[Elastic IP re-associates<br/>same public endpoint]
+    C --> D[scp configuration.nix<br/>+ secrets.nix]
+    D --> E[nixos-rebuild switch]
+    E --> F[Caddy + rclone active<br/>WebDAV back online]
+
+</div>
+
+<p>The new instance comes up as a bare NixOS system. Bringing back the entire service — Caddy with its TLS certs and auth, the rclone WebDAV bridge, fail2ban — was two actions: copy the same <code>configuration.nix</code> the first post described, and run one command.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-bash" data-lang="bash"><span class="line"><span class="cl"><span class="c1"># On the fresh instance: apply the exact same declarative config</span>
+</span></span><span class="line"><span class="cl">nixos-rebuild switch
+</span></span></code></pre></div><p>That single rebuild reconstructed every service, firewall rule, and hardening tweak identically. Within minutes the endpoint was answering again:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-bash" data-lang="bash"><span class="line"><span class="cl">$ df -h /boot
+</span></span><span class="line"><span class="cl">Filesystem      Size  Used Avail Use% Mounted on
+</span></span><span class="line"><span class="cl">/dev/nvme0n1p1 1015M  129M   887M  13% /boot   <span class="c1"># 1GiB now, 13% used</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">$ curl -o /dev/null -w <span class="s2">&#34;%{http_code}\n&#34;</span> https://saves.example.com/
+</span></span><span class="line"><span class="cl"><span class="m">401</span>   <span class="c1"># Caddy up, TLS valid, auth enforced</span>
+</span></span></code></pre></div><p>This is the difference between declarative and hand-managed infrastructure. There was no runbook to follow from memory, no half-remembered <code>apt</code> incantations, no &ldquo;which services did I enable again?&rdquo; The config <em>is</em> the server, so rebuilding the server is just applying the config.</p>
+<p>One key detail is worth calling out from the cutover: <strong><code>stateVersion</code> stays pinned.</strong> It records the NixOS version at <em>initial</em> deployment (<code>26.05</code> here) and must never change, even though the new AMI runs a newer release. It&rsquo;s a compatibility marker, not a version selector.</p>
+<h2 id="sizing-boot-before-it-bites">
+  Sizing /boot Before It Bites
+  <a class="heading-link" href="#sizing-boot-before-it-bites">
+    <i class="fa-solid fa-link" aria-hidden="true" title="Link to heading"></i>
+    <span class="sr-only">Link to heading</span>
+  </a>
+</h2>
+<p>If you run NixOS on a cloud image with auto-upgrades, treat <code>/boot</code> as something to size deliberately on day one. The lessons from this incident distill to three:</p>
+<ul>
+<li><strong>Set the generation limit on the bootloader you actually use.</strong> Confirm whether your image boots GRUB or systemd-boot, and cap <code>configurationLimit</code> there. A limit on the wrong bootloader is silent — it looks configured but does nothing.</li>
+<li><strong>Match the partition size to your kernel footprint.</strong> At roughly 90MB per arm64 generation plus the write-then-prune transient during upgrades, a 256MiB ESP can&rsquo;t hold even three generations. A 1GiB <code>/boot</code> leaves comfortable headroom.</li>
+<li><strong>Bake the layout into the image, not the running system.</strong> Partition geometry is set at image-build time. Building a custom AMI with the right <code>bootSize</code> fixes the problem at its source, so no instance you launch from it ever hits the wall.</li>
+</ul>
+<p>The full source — CloudFormation template, NixOS configuration, and the <code>ami/</code> build tooling that produces the bigger-<code>/boot</code> image — is in the <a href="https://github.com/nuxero/personal-cloud-storage"  class="external-link" target="_blank" rel="noopener">repository on GitHub</a>. If you&rsquo;re running a self-upgrading NixOS server on a stock cloud image, check your <code>/boot</code> size before it checks you.</p>
+
+      </div>
+
+
+      <footer>
+        
+
+
+        
+        
+        
+        
+        
+        
+        
+      </footer>
+    </article>
+
+    
+  </section>
+
+    </div>
+
+    <footer class="footer">
+  <section class="container">
+    ©
+    
+      2015 -
+    
+    2026
+     Hector Zelaya 
+    ·
+    
+    Powered by <a href="https://gohugo.io/" target="_blank" rel="noopener">Hugo</a> & <a href="https://github.com/luizdepra/hugo-coder/" target="_blank" rel="noopener">Coder</a>.
+    
+  </section>
+</footer>
+
+  </main>
+
+  
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@9.3.0/dist/mermaid.min.js"
+    integrity="sha256-QdTG1YTLLTwD3b95jLqFxpQX9uYuJMNAtVZgwKX4oYU=" crossorigin="anonymous"></script>
+  <script>
+    mermaid.initialize({ startOnLoad: true });
+  </script>
+  
+
+  
+  
+  <script src="/js/coder.min.6ae284be93d2d19dad1f02b0039508d9aab3180a12a06dcc71b0b0ef7825a317.js" integrity="sha256-auKEvpPS0Z2tHwKwA5UI2aqzGAoSoG3McbCw73gloxc="></script>
+  
+
+  
+
+  
+
+
+  
+      <script async src="https://www.googletagmanager.com/gtag/js?id=G-DM273NM2FB"></script>
+      <script>
+        var doNotTrack = false;
+        if ( true ) {
+          var dnt = (navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack);
+          var doNotTrack = (dnt == "1" || dnt == "yes");
+        }
+        if (!doNotTrack) {
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'G-DM273NM2FB');
+        }
+      </script>
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+</body>
+
+</html>
